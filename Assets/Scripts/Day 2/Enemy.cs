@@ -3,48 +3,61 @@ using UnityEngine;
 public class Enemy : MonoBehaviour
 {
     public float moveSpeed = 3f;
-    public float fireRate = 2f;
+
+    [Header("Shooting")]
+    public float fireRate = 2f;        // tetap! tidak berubah
     private float fireCountdown = 0f;
-    private Vector3 lastDirection = Vector3.up;
+
+    [Header("Bullet Speed Scaling")]
+    public float bulletSpeed = 10f;        // kecepatan awal peluru
+    public float bulletSpeedIncrease = 2f; // penambah tiap 5 detik
+    public float maxBulletSpeed = 30f;     // batas maksimum
+    private float difficultyTimer = 0f;
+
+    public GameObject enemyBulletPrefab;
     private int facing = 1;
 
     Rigidbody2D rb;
 
-    public GameObject enemyBulletPrefab;
-    
-    void Update()
-    {
-        transform.Translate(Vector3.left * moveSpeed * Time.deltaTime); // time.deltatime tuh digunakan agar tidak ada perbedaan waktu antar fps di laptop kentang dan laptop gacor.
-        fireCountdown += Time.deltaTime;
-        if(fireCountdown >= fireRate)
-        {
-            Shoot();
-            fireCountdown = 0;
-        }
-    }
-
     void Start()
     {
         rb = GetComponent<Rigidbody2D>();
+
         float yRot = transform.eulerAngles.y;
-        if (Mathf.Approximately(Mathf.DeltaAngle(yRot, 180f), 0f) || transform.localScale.x < 0f)
-        {
-            facing = -1;
-        }
-        else
-        {
-            facing = 1;
-        }
+        facing = (Mathf.Approximately(Mathf.DeltaAngle(yRot, 180f), 0f) || transform.localScale.x < 0f) ? -1 : 1;
 
         var sr = GetComponentInChildren<SpriteRenderer>();
-        if (sr != null)
+        if (sr != null) sr.flipX = (facing == 1);
+    }
+
+    void Update()
+    {
+        transform.Translate(Vector3.left * moveSpeed * Time.deltaTime);
+
+        // Shoot timer
+        fireCountdown += Time.deltaTime;
+        if (fireCountdown >= fireRate)
         {
-            sr.flipX = (facing == 1);
+            Shoot();
+            fireCountdown = 0f;
+        }
+
+        // Bullet speed scaling setiap 5 detik
+        difficultyTimer += Time.deltaTime;
+        if (difficultyTimer >= 5f)
+        {
+            bulletSpeed += bulletSpeedIncrease;
+
+            // Clamp supaya tidak terlalu cepat
+            if (bulletSpeed > maxBulletSpeed)
+                bulletSpeed = maxBulletSpeed;
+
+            difficultyTimer = 0f;
         }
     }
 
     void Shoot()
-    {Debug.Log("shoot");
+    {
         if (enemyBulletPrefab != null)
         {
             Vector3 spawnPosition = transform.position;
@@ -52,11 +65,10 @@ public class Enemy : MonoBehaviour
 
             GameObject bullet = Instantiate(enemyBulletPrefab, spawnPosition, Quaternion.identity);
 
-            Rigidbody2D rb = bullet.GetComponent<Rigidbody2D>();
-
-            if (rb != null)
+            Rigidbody2D rbBullet = bullet.GetComponent<Rigidbody2D>();
+            if (rbBullet != null)
             {
-                rb.linearVelocity = Vector3.left * 10f;
+                rbBullet.linearVelocity = Vector3.left * bulletSpeed;
             }
 
             bullet.transform.rotation = Quaternion.Euler(0, 0, -90);
@@ -67,5 +79,4 @@ public class Enemy : MonoBehaviour
     {
         Destroy(gameObject);
     }
-
 }
